@@ -4,7 +4,28 @@ IotWebConfAsync is an extension for the [IotWebConf](https://github.com/minou65/
 
 With this library, you can use IotWebConf together with ESPAsyncWebServer. This makes web interfaces much faster and enables features like WebSerial and firmware updates.
 
+## Version 2.0.0 release notes
+
+**Breaking change:** `handleConfig` now accepts an `AsyncWebServerRequest*`
+instead of an `AsyncWebRequestWrapper*`. Pass the request directly; the library
+creates and manages the wrapper:
+
+```cpp
+server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
+    iotWebConf.handleConfig(request);
+});
+```
+
+Remove the old `new AsyncWebRequestWrapper(request)` allocation. The old
+wrapper-pointer overload is no longer available. This fixes the wrapper leak
+and retains the wrapper until the asynchronous response is destroyed.
+
+While a config response is being streamed, additional config requests receive
+HTTP 503 and should be retried.
+
 ## Table of Contents
+
+- [Version 2.0.0 release notes](#version-200-release-notes)
 - [Why Use IotWebConfAsync?](#why-use-iotwebconfasync)
 - [Installation](#installation)
 - [Dependencies](#dependencies)
@@ -33,18 +54,22 @@ With this library, you can use IotWebConf together with ESPAsyncWebServer. This 
 ## Installation
 
 ### Arduino Library Manager
+
 1. Open Arduino IDE
 2. Go to Sketch → Include Library → Manage Libraries
 3. Search for "IotWebConfAsync"
 4. Click Install
 
 ### Manual Installation
+
 1. Download the latest release from GitHub
 2. Extract to your Arduino libraries folder
 3. Restart Arduino IDE
 
 ### PlatformIO
+
 Add to your `platformio.ini`:
+
 ```ini
 lib_deps =
     IotWebConfAsync
@@ -57,14 +82,17 @@ lib_deps =
 When you install **IotWebConfAsync**, the following libraries will also be needed:
 
 ### Required Libraries (automatically installed as dependencies)
+
 - [IotWebConf](https://github.com/minou65/IotWebConf) - The base configuration library (dependency of IotWebConfAsync)
 - [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) - Async web server for ESP32/ESP8266
 
 ### Platform-Specific Libraries
+
 - **ESP32**: [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
 - **ESP8266**: [ESPAsyncTCP](https://github.com/me-no-dev/ESPAsyncTCP)
 
 ### Optional Libraries
+
 - [WebSerial](https://github.com/ayushsharma82/WebSerial) - For browser-based serial monitoring (see [IotWebConf02WebSerial](examples/IotWebConf02WebSerial))
 
 **Note**: When using the Arduino Library Manager or PlatformIO, dependencies are usually installed automatically. If you're installing manually, make sure to also install the required libraries above.
@@ -96,8 +124,7 @@ void setup() {
     });
     
     server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
-        auto* wrapper = new AsyncWebRequestWrapper(request);
-        iotWebConf.handleConfig(wrapper);
+        iotWebConf.handleConfig(request);
     });
     
     server.onNotFound([](AsyncWebServerRequest* request) { 
@@ -122,14 +149,18 @@ For complete examples, see the [examples](examples) folder.
 This library provides three main components:
 
 ### 1. AsyncIotWebConf
+
 The core class that enables IotWebConf to work with ESPAsyncWebServer. Features include:
+
 - **AsyncWebRequestWrapper**: Wraps AsyncWebServerRequest for compatibility with IotWebConf
 - **AsyncWebServerWrapper**: Provides the web server interface
 - **Chunked responses**: Efficiently streams configuration pages to avoid memory issues
 - **Non-blocking operation**: Fully asynchronous handling of web requests
 
 ### 2. AsyncIotWebConfTab
+
 An extended version of AsyncIotWebConf that adds tabbed configuration pages:
+
 - Organize parameters into multiple tabs for better user experience
 - Customizable tab names and positioning
 - System tab can be placed at start, end, or any position
@@ -137,7 +168,9 @@ An extended version of AsyncIotWebConf that adds tabbed configuration pages:
 - Configurable container width for consistent display
 
 ### 3. AsyncUpdateServer
+
 OTA (Over-The-Air) firmware update support for ESP32/ESP8266:
+
 - Secure firmware updates with optional username/password
 - Progress tracking
 - Error handling and reporting
@@ -148,7 +181,9 @@ OTA (Over-The-Air) firmware update support for ESP32/ESP8266:
 See the `examples` folder for complete, ready-to-use sketches:
 
 ### [IotWebConf01Minimal](examples/IotWebConf01Minimal)
+
 Basic example showing minimal configuration setup:
+
 - WiFi configuration
 - Access Point mode
 - Basic web interface
@@ -156,14 +191,18 @@ Basic example showing minimal configuration setup:
 - Perfect starting point for new projects
 
 ### [IotWebConf02WebSerial](examples/IotWebConf02WebSerial)
+
 Integration with WebSerial for browser-based serial monitoring:
+
 - All features from minimal example
 - WebSerial web interface at `/webserial`
 - Remote serial debugging without USB connection
 - Real-time logging to browser console
 
 ### [IotWebConf03Firmware](examples/IotWebConf03Firmware)
+
 OTA firmware update functionality:
+
 - Secure firmware updates via web interface
 - Update progress indication
 - Automatic restart after successful update
@@ -171,7 +210,9 @@ OTA firmware update functionality:
 - Error handling and recovery
 
 ### [IotWebConf04Tab](examples/IotWebConf04Tab)
+
 Advanced example with tabbed configuration interface:
+
 - Multiple configuration tabs (System, Network, MQTT, Sensor)
 - Custom tab organization and positioning
 - Form validation
@@ -215,10 +256,7 @@ void setup() {
   iotWebConf.init();
   server.on("/", HTTP_GET, handleRoot);
   server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
-    // IMPORTANT: You must create the AsyncWebRequestWrapper with 'new' and do NOT delete it manually.
-    // The object will delete itself when it is no longer needed, to ensure it lives long enough.
-    auto* asyncWebRequestWrapper = new AsyncWebRequestWrapper(request);
-    iotWebConf.handleConfig(asyncWebRequestWrapper);
+    iotWebConf.handleConfig(request);
   });
   server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* request) {
     AsyncWebServerResponse* response = request->beginResponse_P(200, "image/x-icon", favicon_ico_gz, favicon_ico_gz_len);
@@ -265,6 +303,7 @@ void loop() {
 ```
 
 WebSerial provides:
+
 - Real-time serial output in browser at `/webserial`
 - No USB cable needed for debugging
 - Multiple simultaneous connections
@@ -305,12 +344,14 @@ iotWebConf.addParameterGroup(&mqttGroup, "MQTT");
 ### Advanced Tab Features
 
 #### Custom System Tab Name
+
 ```cpp
 // Change the default "System" tab name
 iotWebConf.setSystemTabName("Device");
 ```
 
 #### System Tab Positioning
+
 ```cpp
 // Position the system tab:
 iotWebConf.setSystemTabPosition(0);   // First position (default)
@@ -319,6 +360,7 @@ iotWebConf.setSystemTabPosition(-1);  // Last position
 ```
 
 #### Container Width Configuration
+
 ```cpp
 // Set custom width constraints for the configuration page
 AsyncTabHtmlFormatProvider* formatProvider = 
@@ -415,25 +457,31 @@ To enable debug output, add the following define before including the library:
 
 ### Memory Management
 
-**Important**: The `AsyncWebRequestWrapper` has special memory management requirements:
+Pass the server request directly to `handleConfig`. The library owns the config
+wrapper and retains it until its streaming response is destroyed, including
+when the client disconnects early. Wrappers used synchronously for other routes
+can still be stack-allocated. The `AsyncIotWebConf` instance must outlive its
+active config responses.
 
-- Always allocate `AsyncWebRequestWrapper` with `new` when handling config requests
-- Do **not** delete the pointer manually
-- The object automatically deletes itself when no longer needed
-- This ensures the object lives long enough for asynchronous operations
+The config page generator has shared state. While a config response is being
+streamed, additional config requests receive HTTP 503 and should be retried.
+
+**Migration:** replace `handleConfig(new AsyncWebRequestWrapper(request))` and
+other wrapper-pointer calls with `handleConfig(request)`. The old overload is
+no longer supported.
 
 Example:
+
 ```cpp
 server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
-    // CORRECT: Allocate with 'new', do NOT delete
-    auto* asyncWebRequestWrapper = new AsyncWebRequestWrapper(request);
-    iotWebConf.handleConfig(asyncWebRequestWrapper);
+    iotWebConf.handleConfig(request);
 });
 ```
 
 ### Chunked Response Streaming
 
 The library uses chunked responses to handle large configuration pages efficiently:
+
 - Reduces memory footprint
 - Prevents ESP32/ESP8266 from running out of RAM
 - Configurable chunk size (default: 32KB internal buffer)
@@ -445,6 +493,7 @@ The library uses chunked responses to handle large configuration pages efficient
 - **ESP8266**: Supported with ESPAsyncTCP
 
 Both platforms support:
+
 - WiFi configuration
 - Access Point mode
 - OTA updates
@@ -458,6 +507,7 @@ Both platforms support:
 Main class for async web configuration.
 
 **Constructor:**
+
 ```cpp
 AsyncIotWebConf(const char* defaultThingName, 
                 DNSServer* dnsServer, 
@@ -467,7 +517,8 @@ AsyncIotWebConf(const char* defaultThingName,
 ```
 
 **Key Methods:**
-- `void handleConfig(AsyncWebRequestWrapper* webRequestWrapper)` - Handle configuration page requests
+
+- `void handleConfig(AsyncWebServerRequest* request)` - Handle configuration page requests
 - `void init()` - Initialize the configuration system
 - `void doLoop()` - Must be called in main loop
 - `size_t getNextChunk(uint8_t* buffer, size_t maxLen)` - Get next chunk of response data
@@ -478,6 +529,7 @@ AsyncIotWebConf(const char* defaultThingName,
 Extended class with tab support (inherits from AsyncIotWebConf).
 
 **Additional Methods:**
+
 - `void addParameterGroup(iotwebconf::ParameterGroup* group, const char* tabName)` - Add parameter group to specific tab
 - `void setSystemTabName(const char* tabName)` - Set custom name for system tab
 - `void setSystemTabPosition(int position)` - Set system tab position (0=first, -1=last)
@@ -488,11 +540,13 @@ Extended class with tab support (inherits from AsyncIotWebConf).
 Handles OTA firmware updates.
 
 **Constructor:**
+
 ```cpp
 AsyncUpdateServer(bool serial_debug = true);
 ```
 
 **Methods:**
+
 - `void setup(AsyncWebServer* server, const String& path)` - Setup update server
 - `void updateCredentials(const String& username, const String& password)` - Update auth credentials
 - `bool isUpdating()` - Check if update is in progress
@@ -503,44 +557,64 @@ AsyncUpdateServer(bool serial_debug = true);
 
 ## FAQ
 
-### Q: Why do I need to use `new` for AsyncWebRequestWrapper?
-**A:** The async web server processes requests asynchronously. Using `new` ensures the wrapper object lives long enough for the async operations to complete. The object deletes itself automatically when done.
+### Q: Do I need to allocate a wrapper for the config page?
+
+**A:** No. Pass the request directly to `handleConfig`; the library manages the wrapper's lifetime.
 
 ### Q: Can I use this with the original IotWebConf examples?
+
 **A:** Yes, with minimal changes. Replace `HTTPWebServer` with `AsyncWebServer`, wrap it in `AsyncWebServerWrapper`, and change `AsyncIotWebConf` for async support. See [examples/IotWebConf01Minimal](examples/IotWebConf01Minimal) for reference.
 
 ### Q: How much memory does the library use?
+
 **A:** The library uses chunked responses to minimize memory usage. The default internal buffer is 32KB, but only temporary during page generation. Actual runtime overhead is minimal.
 
 ### Q: Does this work with ESP32-S2/S3/C3?
+
 **A:** Yes, all ESP32 variants are supported as long as AsyncTCP and ESPAsyncWebServer support them.
 
 ### Q: Can I customize the tab styling?
+
 **A:** Yes, you can extend `AsyncTabHtmlFormatProvider` and override the `getStyleInner()` method to customize CSS styles.
 
 ### Q: Why is my configuration page not loading?
+
 **A:** Check that:
-1. You're using `AsyncWebRequestWrapper` correctly with `new`
+
+1. You're passing the request directly to `handleConfig`
 2. All routes are properly registered before calling `iotWebConf.init()`
 3. The `/config` route handler is set up correctly
 4. Debug output is enabled to see potential errors
 
 ### Q: How do I migrate from standard IotWebConf?
-**A:** 
+
+**A:**
+
 1. Replace `#include <IotWebConf.h>` with `#include <IotWebConfAsync.h>`
 2. Change web server from `HTTPWebServer` to `AsyncWebServer`
 3. Wrap with `AsyncWebServerWrapper`
 4. Update route handlers to use `AsyncWebServerRequest*`
-5. Use `new AsyncWebRequestWrapper(request)` for config handler
+5. Pass `request` directly to `handleConfig` for the config handler
 
 For detailed examples, see the [examples](examples) folder.
 
 ### Q: Can I use multiple tabs with different parameter groups?
+
 **A:** Yes! Use `AsyncIotWebConfTab` and call `addParameterGroup(group, "TabName")` for each group. See [examples/IotWebConf04Tab](examples/IotWebConf04Tab) for a complete example.
 
 ## Contributing
 
 Contributions are welcome! Please feel free to submit pull requests or open issues on GitHub.
+
+The lifecycle regression tests compile the library against lightweight host
+fakes. From a Visual Studio Developer Command Prompt in the library directory:
+
+```bat
+cl /EHsc /std:c++14 /DARDUINO=100 /Itests\host\include /Isrc src\IotWebConfAsync.cpp tests\host\lifecycle.cpp /Fe:lifecycle-tests.exe
+lifecycle-tests.exe
+```
+
+These tests do not replace testing actual transfers and memory usage on a device.
 
 ## Credits
 

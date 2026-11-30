@@ -25,11 +25,14 @@ AsyncWebRequestWrapper::AsyncWebRequestWrapper(AsyncWebServerRequest* request) :
 	_isFinished(false)
 {
 
-    _request->onDisconnect([this]() {
-    });
-
     sendHeader("Server", "ESP Async Web Server");
     sendHeader(asyncsrv::T_Cache_Control, "public,max-age=60");
+}
+
+AsyncWebRequestWrapper::~AsyncWebRequestWrapper() {
+    if (_configuration && _configuration->_webRequestWrapper == this) {
+        _configuration->_webRequestWrapper = nullptr;
+    }
 }
 
 void AsyncWebRequestWrapper::send(int code, const char* content_type, const String& content) {
@@ -40,17 +43,18 @@ void AsyncWebRequestWrapper::send(int code, const char* content_type, const Stri
     DEBUGASYNC_PRINT("    Content length: "); DEBUGASYNC_PRINTLN(content.length());
 
     if (_isChunked) {
-        if (_configuration == nullptr) {
+        auto owner = _self.lock();
+        if (_configuration == nullptr || !owner) {
             auto* stream_ = _request->beginResponseStream(content_type);
             stream_->setCode(500);
-            stream_->print("Internal Server Error: No configuration for chunked response.");
+            stream_->print("Internal Server Error: Chunked response requires a managed configuration wrapper.");
             for (const auto& h_ : _headers) stream_->addHeader(h_.first, h_.second);
             _request->send(stream_);
             return;
         }
         _contentType = content_type;
-        _response = new AsyncChunkedResponse(_contentType, [this](uint8_t* buffer, size_t maxLen, size_t) {
-            return this->readChunk(buffer, maxLen);
+        _response = new AsyncChunkedResponse(_contentType, [owner](uint8_t* buffer, size_t maxLen, size_t) {
+            return owner->readChunk(buffer, maxLen);
             });
         for (const auto& h_ : _headers) _response->addHeader(h_.first, h_.second);
         _response->setCode(code);
@@ -115,7 +119,18 @@ AsyncIotWebConf::AsyncIotWebConf(const char* defaultThingName, DNSServer* dnsSer
 	resetChunkState();
 }
 
-void AsyncIotWebConf::handleConfig(AsyncWebRequestWrapper* webRequestWrapper) {
+void AsyncIotWebConf::handleConfig(AsyncWebServerRequest* request) {
+    if (_webRequestWrapper != nullptr) {
+        request->send(503, "text/plain", "Configuration request already in progress. Please retry.");
+        return;
+    }
+
+    auto wrapper = std::make_shared<AsyncWebRequestWrapper>(request);
+    wrapper->_self = wrapper;
+    wrapper->_configuration = this;
+    auto* webRequestWrapper = wrapper.get();
+    _webRequestWrapper = webRequestWrapper;
+
     if (this->getState() == iotwebconf::OnLine) {
         // -- Authenticate
         if (!webRequestWrapper->authenticate(
@@ -125,7 +140,6 @@ void AsyncIotWebConf::handleConfig(AsyncWebRequestWrapper* webRequestWrapper) {
             return;
         }
     }
-	_webRequestWrapper = webRequestWrapper;
     bool dataArrived = webRequestWrapper->hasArg("iotSave");
     if (!dataArrived || !this->validateForm(webRequestWrapper)) {
         // -- Display config portal

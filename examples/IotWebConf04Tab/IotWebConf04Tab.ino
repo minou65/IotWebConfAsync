@@ -185,10 +185,7 @@ void setup()
   server.on("/", HTTP_GET, handleRoot);
 
   server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
-    // IMPORTANT: You must create the AsyncWebRequestWrapper with 'new' and do NOT delete it manually.
-    // The object will delete itself when it is no longer needed.
-    auto* asyncWebRequestWrapper = new AsyncWebRequestWrapper(request);
-    iotWebConf.handleConfig(asyncWebRequestWrapper);
+    iotWebConf.handleConfig(request);
   });
 
   server.onNotFound([](AsyncWebServerRequest* request) {

@@ -50,8 +50,7 @@ void setup() {
 	// -- Set up required URL handlers on the web server.
 	server.on("/", HTTP_GET, handleRoot);
 	server.on("/config", HTTP_ANY, [](AsyncWebServerRequest* request) {
-        auto* asyncWebRequestWrapper = new AsyncWebRequestWrapper(request);
-        iotWebConf.handleConfig(asyncWebRequestWrapper);
+        iotWebConf.handleConfig(request);
 		}
 	);
 	server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* request) {

@@ -53,6 +53,7 @@
 #endif
 
 #include <DNSServer.h> 
+#include <memory>
 
 class AsyncIotWebConf;
 
@@ -84,7 +85,7 @@ protected:
 class AsyncWebRequestWrapper : public iotwebconf::WebRequestWrapper {
 public:
     explicit AsyncWebRequestWrapper(AsyncWebServerRequest* request);
-    ~AsyncWebRequestWrapper() {}
+    ~AsyncWebRequestWrapper();
 
     void send(int code, const char* content_type = nullptr, const String& content = String("")) override;
     void sendHeader(const String& name, const String& value, bool first = false) override;
@@ -105,8 +106,9 @@ public:
 
 protected:
     AsyncWebServerRequest* _request;
-    AsyncWebServerResponse* _response;
-    AsyncIotWebConf* _configuration;
+    AsyncWebServerResponse* _response = nullptr;
+    AsyncIotWebConf* _configuration = nullptr;
+    std::weak_ptr<AsyncWebRequestWrapper> _self;
     std::vector<std::pair<String, String>> _headers;
     size_t _contentLength;
     String _contentType;
@@ -149,7 +151,7 @@ public:
     AsyncIotWebConf(
         const char* defaultThingName, DNSServer* dnsServer, AsyncWebServerWrapper* webServerWrapper,
         const char* initialApPassword, const char* configVersion = "init");
-    void handleConfig(AsyncWebRequestWrapper* webRequestWrapper);
+    void handleConfig(AsyncWebServerRequest* request);
     virtual size_t getNextChunk(uint8_t* buffer, size_t maxLen);
 
     virtual void resetChunkState();
